@@ -2457,9 +2457,10 @@
         <div class="ficha-bloco">
           <h4>📊 Dados da Essência &amp; Lote</h4>
           <div class="ficha-kv">
+            <div><small>Número do Lote</small><strong style="color:var(--dourado-claro);">${esc(f.numeroLote || '—')}</strong></div>
             <div><small>Casa da Essência</small><strong>${esc(f.casaEssencia || '—')}</strong></div>
             <div><small>Concentração</small><strong>${f.concentracao ? esc(f.concentracao) + '%' : '—'}</strong></div>
-            <div><small>Volume / Lote</small><strong>${esc(f.volumeLote || '—')}</strong></div>
+            <div><small>Volume / Qtd.</small><strong>${esc(f.volumeLote || '—')}</strong></div>
             <div><small>Manipulação</small><strong>${manipuladoTxt}</strong></div>
             <div><small>Gênero</small><strong>${generoTxt}</strong></div>
             <div><small>Resultado</small><strong>${resultadoTxt}</strong></div>
