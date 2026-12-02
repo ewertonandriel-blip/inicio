@@ -424,7 +424,7 @@
   .ficha-vazia-box p { color: #bbb; font-size: 0.85rem; line-height: 1.55; margin-bottom: 18px; }
   .btn-ficha-catalogo { background: linear-gradient(135deg, var(--dourado), var(--dourado-claro)); color: #0d0d0d; border: none; padding: 13px 20px; border-radius: 30px; font-weight: 800; font-size: 0.82rem; cursor: pointer; width: 100%; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 6px; }
 </style>
-<script src="/_aistudio-iframe.js?v=29045eb3"></script></head>
+<script src="/_aistudio-iframe.js?v=659ba4cc"></script></head>
 <body>
 
 <div class="offline-banner" id="offlineBanner">📡 Você está sem internet. Exibindo catálogo salvo — reconecte para enviar pedidos.</div>
@@ -651,6 +651,19 @@
       Falar com Ewerton no WhatsApp
     </button>
     <button class="btn-fechar-aviso" onclick="fecharModalEsgotou()">Fechar</button>
+  </div>
+</div>
+
+<div class="modal-esgotou-overlay" id="modalPedidoEnviado">
+  <div class="modal-esgotou-content">
+    <div class="icone-aviso">✅</div>
+    <h3 id="tituloPedidoEnviado">Pedido registrado!</h3>
+    <p>Estamos abrindo o WhatsApp com o seu pedido. Se não redirecionar automaticamente, toque no botão abaixo:</p>
+    <a class="btn-whats-aviso" id="btnAbrirWhatsPedido" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+      <svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:#fff;display:inline;vertical-align:middle;"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+      Enviar Pedido no WhatsApp
+    </a>
+    <button type="button" class="btn-fechar-aviso" onclick="fecharModalPedidoEnviado()">Continuar na loja</button>
   </div>
 </div>
 
@@ -890,11 +903,46 @@
     } catch (e) {}
   };
 
+  function abrirWhatsAppCompat(url, aposAsync = false) {
+    const ua = navigator.userAgent || '';
+    const ehIos = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const ehSafari = /^((?!chrome|android|crios|fxios|edgios|opr|opt).)*safari/i.test(ua);
+    const emPwa = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    if (aposAsync && (ehIos || ehSafari || emPwa)) {
+      window.location.assign(url);
+      return;
+    }
+
+    const janela = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!janela || janela.closed || typeof janela.closed === 'undefined') {
+      window.location.assign(url);
+    }
+  }
+
+  function mostrarModalPedidoEnviado(numeroPedido, urlWhats) {
+    const modal = document.getElementById('modalPedidoEnviado');
+    const titulo = document.getElementById('tituloPedidoEnviado');
+    const link = document.getElementById('btnAbrirWhatsPedido');
+    if (titulo) titulo.innerText = 'Pedido # ' + numeroPedido + ' registrado!';
+    if (link) link.href = urlWhats;
+    if (modal) {
+      modal.classList.add('ativo');
+      document.body.style.overflow = 'hidden';
+    }
+  }
+
+  window.fecharModalPedidoEnviado = function() {
+    const modal = document.getElementById('modalPedidoEnviado');
+    if (modal) modal.classList.remove('ativo');
+    document.body.style.overflow = 'auto';
+  };
+
   window.reenviarPedidoWhats = function(idx) {
     try {
       const lista = JSON.parse(localStorage.getItem(STORAGE_PEDIDOS) || '[]');
       if (lista[idx] && lista[idx].msgWhats) {
-        window.open('https://wa.me/' + whats + '?text=' + encodeURIComponent(lista[idx].msgWhats), '_blank');
+        abrirWhatsAppCompat('https://wa.me/' + whats + '?text=' + encodeURIComponent(lista[idx].msgWhats), false);
       }
     } catch (e) {}
   };
@@ -1180,7 +1228,7 @@
   }
 
   window.abrirWhatsEsgotou = function() {
-    window.open('https://wa.me/' + whats + '?text=' + encodeURIComponent(esgotouPendenteMsg), '_blank');
+    abrirWhatsAppCompat('https://wa.me/' + whats + '?text=' + encodeURIComponent(esgotouPendenteMsg), false);
   };
 
   window.fecharModalEsgotou = function() {
@@ -1556,7 +1604,7 @@
   window.avisarReposicaoModal = function() {
     if (!produtoSelecionado) return;
     const msg = 'Olá! Vi o perfume "' + produtoSelecionado.nome + '" (insp. ' + produtoSelecionado.insp + ') esgotado no catálogo. Pode me avisar quando houver reposição?';
-    window.open('https://wa.me/' + whats + '?text=' + encodeURIComponent(msg), '_blank');
+    abrirWhatsAppCompat('https://wa.me/' + whats + '?text=' + encodeURIComponent(msg), false);
   };
 
   function atualizarAvisoEstoqueModal() {
@@ -1848,7 +1896,10 @@
       btn.innerText = 'Comprar agora';
     }
 
-    window.open('https://wa.me/' + whats + '?text=' + encodeURIComponent(msg), '_blank');
+    const urlWhats = 'https://wa.me/' + whats + '?text=' + encodeURIComponent(msg);
+    fecharModal();
+    mostrarModalPedidoEnviado(numeroPedido, urlWhats);
+    abrirWhatsAppCompat(urlWhats, true);
   };
 
   window.abrirCarrinho = function() {
@@ -2168,7 +2219,9 @@
     fecharCarrinho();
     fecharModal();
 
-    window.open('https://wa.me/' + whats + '?text=' + encodeURIComponent(msg), '_blank');
+    const urlWhats = 'https://wa.me/' + whats + '?text=' + encodeURIComponent(msg);
+    mostrarModalPedidoEnviado(numeroPedido, urlWhats);
+    abrirWhatsAppCompat(urlWhats, true);
   };
 
   window.abrirWhats = function() {
@@ -2192,6 +2245,7 @@
       if (modalMeusPedidos.classList.contains('ativo')) fecharMeusPedidos();
       if (modalAviso.classList.contains('ativo')) fecharAviso();
       if (modalEsgotou.classList.contains('ativo')) fecharModalEsgotou();
+      if (document.getElementById('modalPedidoEnviado').classList.contains('ativo')) fecharModalPedidoEnviado();
       if (document.getElementById('modalInstalarIOS').classList.contains('ativo')) fecharModalInstalarIOS();
       if (document.getElementById('modalFichaCompartilhada').classList.contains('ativo')) fecharFichaCompartilhada();
     }
@@ -2200,6 +2254,9 @@
   modalProduto.addEventListener('click', function(e) { if (e.target === modalProduto) fecharModal(); });
   modalCarrinho.addEventListener('click', function(e) { if (e.target === modalCarrinho) fecharCarrinho(); });
   modalMeusPedidos.addEventListener('click', function(e) { if (e.target === modalMeusPedidos) fecharMeusPedidos(); });
+  document.getElementById('modalPedidoEnviado').addEventListener('click', function(e) {
+    if (e.target.id === 'modalPedidoEnviado') fecharModalPedidoEnviado();
+  });
   document.getElementById('modalInstalarIOS').addEventListener('click', function(e) {
     if (e.target.id === 'modalInstalarIOS') fecharModalInstalarIOS();
   });
