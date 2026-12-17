@@ -424,7 +424,7 @@
   .ficha-vazia-box p { color: #bbb; font-size: 0.85rem; line-height: 1.55; margin-bottom: 18px; }
   .btn-ficha-catalogo { background: linear-gradient(135deg, var(--dourado), var(--dourado-claro)); color: #0d0d0d; border: none; padding: 13px 20px; border-radius: 30px; font-weight: 800; font-size: 0.82rem; cursor: pointer; width: 100%; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 6px; }
 </style>
-<script src="/_aistudio-iframe.js?v=659ba4cc"></script></head>
+<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
 <body>
 
 <div class="offline-banner" id="offlineBanner">📡 Você está sem internet. Exibindo catálogo salvo — reconecte para enviar pedidos.</div>
@@ -1845,7 +1845,7 @@
     setTimeout(() => { btn.innerText = txt; btn.style.backgroundColor = ''; btn.style.color = ''; btn.style.borderColor = ''; }, 1500);
   };
 
-  window.comprarAgora = async function() {
+  window.comprarAgora = function() {
     if (!vendasAtivas) {
       mostrarToast('⏸️ As vendas se encontram pausadas no momento, por favor volte outro momento.');
       return;
@@ -1855,51 +1855,28 @@
     const est = estoqueDoTamanho(produtoSelecionado, tamanhoSelecionado.label);
     if (est === 0) return;
 
-    const btn = document.getElementById('btn-comprar-agora');
-    btn.disabled = true;
-    btn.innerText = 'Gerando pedido...';
-
-    const numeroPedido = gerarNumeroPedido();
-    const itemPedido = {
-      id: produtoSelecionado.id,
-      nome: produtoSelecionado.nome,
-      insp: produtoSelecionado.insp,
-      tamanho: tamanhoSelecionado.label,
-      qtd: 1,
-      preco: tamanhoSelecionado.preco
-    };
-    const subtotal = tamanhoSelecionado.preco;
-    const desconto = 0;
-    const total = subtotal;
-
-    const msg = 'Olá! Pedido *# ' + numeroPedido + '* na THRUST PARFUMS:\n\n' +
-      '• 1x ' + produtoSelecionado.nome + ' (insp. ' + produtoSelecionado.insp + ') ' + tamanhoSelecionado.label + ' — ' + fmt(tamanhoSelecionado.preco) + '\n' +
-      '\nTotal: ' + fmt(total) +
-      '\n\nForma de pagamento: (Pix / Cartão)';
-
-    try {
-      await addDoc(collection(db, "pedidos"), {
-        numero: numeroPedido,
-        itens: [itemPedido],
-        total,
-        subtotal,
-        desconto,
-        data: new Date(),
-        concretizada: false,
-        cancelada: false
-      });
-      salvarPedidoLocal(numeroPedido, total, '1x ' + produtoSelecionado.nome + ' (' + tamanhoSelecionado.label + ')', msg);
-    } catch (e) {
-      console.error("Erro ao salvar pedido:", e);
-    } finally {
-      btn.disabled = false;
-      btn.innerText = 'Comprar agora';
+    const key = produtoSelecionado.id + '-' + tamanhoSelecionado.label;
+    if (!carrinho[key]) {
+      carrinho[key] = {
+        id: produtoSelecionado.id,
+        nome: produtoSelecionado.nome,
+        insp: produtoSelecionado.insp,
+        tamanho: tamanhoSelecionado.label,
+        precoUnit: tamanhoSelecionado.preco,
+        qtd: 0
+      };
     }
 
-    const urlWhats = 'https://wa.me/' + whats + '?text=' + encodeURIComponent(msg);
+    if (carrinho[key].qtd < est) {
+      carrinho[key].qtd += 1;
+      salvarEstadoLocal();
+      atualizarBadge();
+    } else {
+      mostrarToast('⚠️ Limite disponível deste perfume (' + est + ' un.) já está no carrinho.');
+    }
+
     fecharModal();
-    mostrarModalPedidoEnviado(numeroPedido, urlWhats);
-    abrirWhatsAppCompat(urlWhats, true);
+    abrirCarrinho();
   };
 
   window.abrirCarrinho = function() {
