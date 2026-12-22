@@ -129,6 +129,7 @@
   .preco-antigo { text-decoration: line-through; color: #666; font-size: 0.7rem; margin-right: 4px; }
   .preco-atual { font-family: 'Playfair Display', serif; font-size: 1.05rem; font-weight: 700; background: linear-gradient(180deg, var(--dourado-claro), var(--dourado)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
   .preco-indisponivel { font-size: 0.85rem; color: #c94a4a; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+  .preco-sob-consulta { display: inline-block; font-size: 0.7rem; color: #aaa; font-style: italic; letter-spacing: 0.3px; }
 
   .card-ml { display: inline-block; font-size: 0.6rem; font-weight: 700; color: var(--dourado); background: rgba(212,175,55,0.08); border: 1px solid rgba(212,175,55,0.4); padding: 2px 8px; border-radius: 20px; letter-spacing: 1px; margin-bottom: 8px; text-transform: uppercase; }
   .btn-ver-produto { background: none; border: 1px solid var(--dourado); color: var(--dourado); padding: 8px 15px; border-radius: 30px; font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: 0.3s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 5px; }
@@ -1473,7 +1474,7 @@
 
     const precoHtml = esgotado
       ? '<span class="preco-indisponivel">Indisponível</span>'
-      : '<span class="preco-atual">' + fmt(precoVitrine) + '</span>';
+      : '<span class="preco-sob-consulta">Clique para ver o valor</span>';
 
     return '<div class="card-produto ' + (esgotado ? 'esgotado' : '') + '" onclick="abrirModal(\'' + esc(p.id) + '\')">' +
       '<div class="card-imagem">' + selo + seloInd + seloEstoque + imgHtml + '</div>' +
