@@ -132,7 +132,7 @@
   .preco-sob-consulta { display: inline-block; font-size: 0.7rem; color: #aaa; font-style: italic; letter-spacing: 0.3px; }
 
   .card-ml { display: inline-block; font-size: 0.6rem; font-weight: 700; color: var(--dourado); background: rgba(212,175,55,0.08); border: 1px solid rgba(212,175,55,0.4); padding: 2px 8px; border-radius: 20px; letter-spacing: 1px; margin-bottom: 8px; text-transform: uppercase; }
-  .btn-ver-produto { background: none; border: 1px solid var(--dourado); color: var(--dourado); padding: 8px 15px; border-radius: 30px; font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: 0.3s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .btn-ver-produto { background: none; border: 1px solid var(--dourado); color: var(--dourado); padding: 8px 15px; border-radius: 30px; font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: 0.3s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: auto; }
   .btn-ver-produto:hover, .btn-ver-produto:active { background: linear-gradient(180deg, var(--dourado-claro), var(--dourado)); color: #0d0d0d; border-color: var(--dourado-claro); box-shadow: 0 0 15px rgba(212,175,55,0.5); }
   .btn-add-fast { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(180deg, var(--dourado-claro), var(--dourado)); border: none; color: #0d0d0d; font-size: 1.15rem; font-weight: bold; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,0.4); z-index: 5; transition: transform 0.2s, box-shadow 0.2s; }
   .btn-add-fast:active { transform: scale(0.85); box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
@@ -1472,17 +1472,16 @@
       textoMl = disp.length > 1 ? 'A partir de ' + labelMl : labelMl;
     }
 
-    const precoHtml = esgotado
-      ? '<span class="preco-indisponivel">Indisponível</span>'
-      : '<span class="preco-sob-consulta">Clique para ver o valor</span>';
+    const blocoStatusCard = esgotado
+      ? '<div class="card-precos"><span class="preco-indisponivel">Indisponível</span></div>'
+      : '';
 
     return '<div class="card-produto ' + (esgotado ? 'esgotado' : '') + '" onclick="abrirModal(\'' + esc(p.id) + '\')">' +
       '<div class="card-imagem">' + selo + seloInd + seloEstoque + imgHtml + '</div>' +
       ((esgotado || !vendasAtivas) ? '' : '<button class="btn-add-fast" onclick="event.stopPropagation(); adicionarDireto(event, \'' + esc(p.id) + '\')" title="Adicionar rápido" aria-label="Adicionar ' + nomeSafe + '">+</button>') +
       '<h3>' + nomeSafe + '</h3>' +
       '<div class="card-inspiracao">Inspirado em "' + inspSafe + '"</div>' +
-      '<div class="card-ml">' + esc(textoMl) + '</div>' +
-      '<div class="card-precos">' + precoHtml + '</div>' +
+      blocoStatusCard +
       '<button class="btn-ver-produto">' + (esgotado ? 'Ver Detalhes' : 'Ver Produto') + '</button>' +
     '</div>';
   }
