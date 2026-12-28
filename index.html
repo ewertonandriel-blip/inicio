@@ -4215,7 +4215,7 @@
     const ordenados = [...perfumes].sort((a, b) =>
       String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR')
     );
-    let html = '<option value="">Avaliação geral da Thrust Parfums</option>';
+    let html = '<option value="">Selecione o perfume...</option>';
     ordenados.forEach(p => {
       const rot = p.nome + (p.insp ? ' (insp. ' + p.insp + ')' : '');
       html += '<option value="' + esc(p.id) + '"' + (p.id === atual ? ' selected' : '') + '>' + esc(rot) + '</option>';
@@ -4355,13 +4355,13 @@
         (d.tamanho ? ' · ' + esc(d.tamanho) : '') + '</div>'
       : '<div class="av-form-row2">' +
           '<div class="av-form-campo">' +
-            '<label for="avCliPerfumeId">Qual perfume você está avaliando?</label>' +
-            '<select id="avCliPerfumeId"></select>' +
+            '<label for="avCliPerfumeId">Qual perfume você está avaliando? *</label>' +
+            '<select id="avCliPerfumeId" required></select>' +
           '</div>' +
           '<div class="av-form-campo">' +
-            '<label for="avCliTamanho">Tamanho</label>' +
-            '<select id="avCliTamanho">' +
-              '<option value="">Opcional</option>' +
+            '<label for="avCliTamanho">Tamanho *</label>' +
+            '<select id="avCliTamanho" required>' +
+              '<option value="">Selecione...</option>' +
               '<option value="30ml"' + (avClienteEstado.tamanho === '30ml' ? ' selected' : '') + '>30ml</option>' +
               '<option value="50ml"' + (avClienteEstado.tamanho === '50ml' ? ' selected' : '') + '>50ml</option>' +
               '<option value="100ml"' + (avClienteEstado.tamanho === '100ml' ? ' selected' : '') + '>100ml</option>' +
@@ -4378,15 +4378,16 @@
         '<button type="button" class="btn-fechar-ficha" onclick="fecharModalAvaliarCliente()" aria-label="Fechar">✕</button>' +
       '</div>' +
       avisoBanner +
-      (erroMsg ? '<div class="av-erro-inline">' + esc(erroMsg) + '</div>' : '') +
+      '<div style="font-size:0.7rem;color:var(--texto-suave);margin:-6px 0 12px;">Campos marcados com <strong style="color:var(--dourado-claro);">*</strong> são obrigatórios.</div>' +
+      (erroMsg ? '<div class="av-erro-inline" id="avCliErroInline">' + esc(erroMsg) + '</div>' : '') +
       campoPerfume +
       '<div class="av-form-campo">' +
         '<label for="avCliNomeExibicao">Como seu nome deve aparecer na vitrine *</label>' +
-        '<input type="text" id="avCliNomeExibicao" maxlength="60" value="' + esc(avClienteEstado.nomeExibicao) + '" placeholder="Ex: Marcos O.">' +
+        '<input type="text" id="avCliNomeExibicao" required minlength="2" maxlength="60" value="' + esc(avClienteEstado.nomeExibicao) + '" placeholder="Ex: Marcos O.">' +
       '</div>' +
-      blocoCriterio('projecao', '1. Projeção (estilo de exalação)', 'Nem todo perfume precisa ser uma bomba: perfumes intimistas ou moderados também podem ser nota 5 no conjunto.') +
-      blocoCriterio('similaridade', '2. Similaridade', 'O quanto lembra a fragrância inspiração.') +
-      blocoCriterio('fixacao', '3. Fixação', 'Quanto tempo dura na pele e na roupa.') +
+      blocoCriterio('projecao', '1. Projeção (estilo de exalação) *', 'Nem todo perfume precisa ser uma bomba: perfumes intimistas ou moderados também podem ser nota 5 no conjunto.') +
+      blocoCriterio('similaridade', '2. Similaridade *', 'O quanto lembra a fragrância inspiração (ou toque em "Não conheço o original").') +
+      blocoCriterio('fixacao', '3. Fixação *', 'Quanto tempo dura na pele e na roupa.') +
       '<div class="av-perf-resumo" id="avCliPerfResumo"></div>' +
       '<div class="av-geral-card">' +
         '<div class="av-criterio-head">' +
@@ -4405,9 +4406,9 @@
       '</div>' +
       '<div class="av-preview-geral" id="avCliPreviewGeral"></div>' +
       '<div class="av-form-campo">' +
-        '<label for="avCliComentario">Conte com suas palavras o que achou</label>' +
-        '<textarea id="avCliComentario" maxlength="1000" placeholder="Ex: Fixou o dia inteiro, recebi elogios logo que cheguei...">' + esc(avClienteEstado.comentario) + '</textarea>' +
-        '<div class="av-contador" id="avCliContador">' + String(avClienteEstado.comentario || '').length + ' / 1000</div>' +
+        '<label for="avCliComentario">Conte com suas palavras o que achou * <span style="color:var(--texto-suave);font-weight:400;">(mín. 10 caracteres)</span></label>' +
+        '<textarea id="avCliComentario" required minlength="10" maxlength="1000" placeholder="Ex: Fixou o dia inteiro, recebi elogios logo que cheguei...">' + esc(avClienteEstado.comentario) + '</textarea>' +
+        '<div class="av-contador" id="avCliContador">' + String(avClienteEstado.comentario || '').trim().length + ' / 1000</div>' +
       '</div>' +
       '<button type="button" class="btn-ficha-catalogo" id="btnEnviarAvaliacaoCliente" onclick="enviarAvaliacaoCliente()">' +
         (jaRespondeu ? 'Salvar Alterações na Avaliação' : 'Enviar Minha Avaliação') +
@@ -4425,12 +4426,19 @@
     const txtEl = document.getElementById('avCliComentario');
     const contEl = document.getElementById('avCliContador');
     if (txtEl) {
-      txtEl.addEventListener('input', () => {
+      const atualizarCont = () => {
         avClienteEstado.comentario = txtEl.value;
-        if (contEl) contEl.textContent = txtEl.value.length + ' / 1000';
-      });
+        const lenTrim = txtEl.value.trim().length;
+        if (contEl) contEl.textContent = lenTrim < 10 ? (lenTrim + ' / 1000 (faltam ' + (10 - lenTrim) + ')') : (txtEl.value.length + ' / 1000');
+      };
+      txtEl.addEventListener('input', atualizarCont);
+      atualizarCont();
     }
     atualizarPreviewAvaliacaoCliente();
+    if (erroMsg) {
+      const errEl = document.getElementById('avCliErroInline');
+      if (errEl && errEl.scrollIntoView) errEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   }
 
   function renderizarConfirmacaoAvaliacaoCliente(salvo) {
@@ -4472,38 +4480,62 @@
     const simOk = avClienteEstado.simNaoSabe || (s >= 1 && s <= 5);
     const notaGeralEscolhida = Number(avClienteEstado.notaGeral || 0);
 
+    const prev = avClienteEstado.dados;
+    const travadoPerfume = Boolean(prev.perfumeId);
+    const selIdAntes = !travadoPerfume ? (document.getElementById('avCliPerfumeId')?.value || avClienteEstado.perfumeId || '') : prev.perfumeId;
+    const selTamAntes = !travadoPerfume ? String(document.getElementById('avCliTamanho')?.value || avClienteEstado.tamanho || '').trim() : (prev.tamanho || '');
+
     avClienteEstado.nomeExibicao = nomeExibicao;
     avClienteEstado.comentario = comentario;
+    if (!travadoPerfume) {
+      avClienteEstado.perfumeId = selIdAntes;
+      avClienteEstado.tamanho = selTamAntes;
+    }
 
-    if (!nomeExibicao) {
-      renderizarFormularioAvaliacaoCliente('Informe o nome que deve aparecer na vitrine.');
+    if (!travadoPerfume && !selIdAntes) {
+      renderizarFormularioAvaliacaoCliente('Selecione o perfume que você está avaliando.');
       return;
     }
-    if (p < 1 || p > 5 || f < 1 || f > 5 || !simOk) {
-      renderizarFormularioAvaliacaoCliente('Avalie Projeção, Fixação e escolha uma nota para Similaridade (ou toque em "Não conheço o original / Não sei dizer").');
+    if (!travadoPerfume && !selTamAntes) {
+      renderizarFormularioAvaliacaoCliente('Selecione o tamanho do perfume (30ml, 50ml ou 100ml).');
+      return;
+    }
+    if (nomeExibicao.length < 2) {
+      renderizarFormularioAvaliacaoCliente('Informe como seu nome deve aparecer na vitrine (mínimo 2 letras).');
+      return;
+    }
+    if (p < 1 || p > 5) {
+      renderizarFormularioAvaliacaoCliente('Escolha uma nota de 1 a 5 para Projeção.');
+      return;
+    }
+    if (!simOk) {
+      renderizarFormularioAvaliacaoCliente('Avalie a Similaridade (1 a 5) ou toque em "Não conheço o original / Não sei dizer".');
+      return;
+    }
+    if (f < 1 || f > 5) {
+      renderizarFormularioAvaliacaoCliente('Escolha uma nota de 1 a 5 para Fixação.');
       return;
     }
     if (notaGeralEscolhida < 1 || notaGeralEscolhida > 5) {
       renderizarFormularioAvaliacaoCliente('Escolha sua Nota Geral de 1 a 5 estrelas para o perfume.');
       return;
     }
+    if (comentario.length < 10) {
+      renderizarFormularioAvaliacaoCliente('Escreva um breve comentário com suas palavras (mínimo 10 caracteres).');
+      return;
+    }
 
-    const prev = avClienteEstado.dados;
-    const travadoPerfume = Boolean(prev.perfumeId);
     let perfumeId = prev.perfumeId || '';
     let perfumeNome = prev.perfumeNome || '';
     let perfumeInsp = prev.perfumeInsp || '';
     let tamanho = prev.tamanho || '';
 
     if (!travadoPerfume) {
-      const selId = document.getElementById('avCliPerfumeId')?.value || avClienteEstado.perfumeId || '';
-      const perfObj = selId ? perfumes.find(x => x.id === selId) : null;
+      const perfObj = perfumes.find(x => x.id === selIdAntes) || null;
       perfumeId = perfObj ? perfObj.id : '';
       perfumeNome = perfObj ? String(perfObj.nome || '').slice(0, 120) : '';
       perfumeInsp = perfObj ? String(perfObj.insp || '').slice(0, 120) : '';
-      tamanho = String(document.getElementById('avCliTamanho')?.value || avClienteEstado.tamanho || '').slice(0, 20);
-      avClienteEstado.perfumeId = perfumeId;
-      avClienteEstado.tamanho = tamanho;
+      tamanho = selTamAntes.slice(0, 20);
     }
 
     const { somaPontos } = avCalcularScore(p, s, f, avClienteEstado.simNaoSabe);
