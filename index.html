@@ -2413,7 +2413,16 @@
     } else {
       arr.sort((a,b) => a.nome.localeCompare(b.nome));
     }
-    return arr;
+    const disponiveis = [];
+    const indisponiveis = [];
+    arr.forEach(p => {
+      if (p.indisponivel || !temAlgumEstoque(p)) {
+        indisponiveis.push(p);
+      } else {
+        disponiveis.push(p);
+      }
+    });
+    return disponiveis.concat(indisponiveis);
   }
 
   /* ============================================================
