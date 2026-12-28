@@ -1797,6 +1797,9 @@
   .av-geral-dica { font-size: 0.7rem; color: var(--cinza-texto); margin-top: 7px; line-height: 1.4; }
   .av-perf-resumo { background: var(--fundo-card); border: 1px dashed var(--borda-brass); border-radius: 11px; padding: 10px 12px; margin: 10px 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 0.76rem; color: var(--cinza-texto); }
   .av-perf-resumo strong { color: var(--dourado-claro); font-size: 0.84rem; }
+  .av-nao-sabe-btn { width: 100%; min-height: 44px; margin-top: 8px; border-radius: 10px; border: 1px dashed var(--borda-brass); background: rgba(255,255,255,0.03); color: var(--cinza-texto); font-size: 0.78rem; font-weight: 500; cursor: pointer; font-family: inherit; transition: all 0.16s; display: flex; align-items: center; justify-content: center; gap: 6px; -webkit-tap-highlight-color: transparent; }
+  .av-nao-sabe-btn.ativo { background: rgba(200,166,104,0.18); border-style: solid; border-color: var(--dourado-claro); color: var(--dourado-claro); font-weight: 600; }
+  .av-barra-linha.nd strong { color: var(--texto-suave); }
   @media (max-width: 480px) {
     .av-resumo-card { grid-template-columns: 1fr; text-align: center; }
     .av-resumo-nota { border-right: none; border-bottom: 1px solid var(--borda); padding-right: 0; padding-bottom: 10px; }
@@ -4008,6 +4011,7 @@
     dados: null,
     projecao: 0,
     similaridade: 0,
+    simNaoSabe: false,
     fixacao: 0,
     notaGeral: 0,
     nomeExibicao: '',
@@ -4043,12 +4047,16 @@
     return '';
   }
 
-  function avCalcularScore(p, s, f) {
-    if (p < 1 || s < 1 || f < 1) return { somaPontos: 0, mediaCriterios: 0, pctPontos: 0 };
-    const somaPontos = p + s + f;
-    const mediaCriterios = Math.round((somaPontos / 3) * 10) / 10;
-    const pctPontos = Math.round((somaPontos / 15) * 100);
-    return { somaPontos, mediaCriterios, pctPontos };
+  function avCalcularScore(p, s, f, simNaoSabe = false) {
+    const simOk = simNaoSabe || s >= 1;
+    if (p < 1 || f < 1 || !simOk) return { somaPontos: 0, maxPontos: 15, mediaCriterios: 0, pctPontos: 0 };
+    const simVal = simNaoSabe ? 0 : s;
+    const qtd = simNaoSabe ? 2 : 3;
+    const maxPontos = simNaoSabe ? 10 : 15;
+    const somaPontos = p + simVal + f;
+    const mediaCriterios = Math.round((somaPontos / qtd) * 10) / 10;
+    const pctPontos = Math.round((somaPontos / maxPontos) * 100);
+    return { somaPontos, maxPontos, mediaCriterios, pctPontos };
   }
 
   function avFormatarData(val) {
@@ -4104,20 +4112,29 @@
 
     const n = doPerfume.length;
     const mProj = doPerfume.reduce((a, b) => a + Number(b.projecao || 0), 0) / n;
-    const mSim = doPerfume.reduce((a, b) => a + Number(b.similaridade || 0), 0) / n;
+    const comSim = doPerfume.filter(b => Number(b.similaridade || 0) >= 1);
+    const mSim = comSim.length > 0 ? (comSim.reduce((a, b) => a + Number(b.similaridade || 0), 0) / comSim.length) : null;
     const mFix = doPerfume.reduce((a, b) => a + Number(b.fixacao || 0), 0) / n;
-    const mSoma = doPerfume.reduce((a, b) => a + Number(b.somaPontos || 0), 0) / n;
+    const totalSoma = doPerfume.reduce((a, b) => a + Number(b.somaPontos || 0), 0);
+    const totalMax = doPerfume.reduce((a, b) => a + (Number(b.similaridade || 0) >= 1 ? 15 : 10), 0);
+    const mSomaPct = totalMax > 0 ? Math.round((totalSoma / totalMax) * 100) : 0;
     const mGeral = doPerfume.reduce((a, b) => a + Number(b.notaGeral || 0), 0) / n;
-
-    const mSomaPct = Math.round((mSoma / 15) * 100);
     const qualGeral = avClassificacaoNota(mGeral);
 
-    const barra = (label, val) =>
-      '<div class="av-barra-linha">' +
+    const barra = (label, val) => {
+      if (val == null) {
+        return '<div class="av-barra-linha nd">' +
+          '<span>' + label + '</span>' +
+          '<div class="av-barra-trilho"><div class="av-barra-fill" style="width:0%;"></div></div>' +
+          '<strong>—</strong>' +
+        '</div>';
+      }
+      return '<div class="av-barra-linha">' +
         '<span>' + label + '</span>' +
         '<div class="av-barra-trilho"><div class="av-barra-fill" style="width:' + Math.min(100, Math.round((val / 5) * 100)) + '%;"></div></div>' +
         '<strong>' + val.toFixed(1).replace('.', ',') + '</strong>' +
       '</div>';
+    };
 
     const itensHtml = doPerfume.map(av => {
       const dataStr = avFormatarData(av.editadoEm || av.respondidoEm);
@@ -4127,8 +4144,13 @@
       if (Number(av.edicoes || 0) > 1) metaPartes.push('editada');
       const notaAv = Number(av.notaGeral || 0);
       const qualAv = avClassificacaoNota(notaAv);
+      const simVal = Number(av.similaridade || 0);
+      const maxAv = simVal >= 1 ? 15 : 10;
       const somaAv = Number(av.somaPontos || 0);
-      const pctAv = Math.round((somaAv / 15) * 100);
+      const pctAv = Math.round((somaAv / maxAv) * 100);
+      const simTag = simVal >= 1
+        ? 'Similaridade: ' + simVal + '/5 · ' + esc(AV_LABELS_CRITERIOS.similaridade[simVal] || '')
+        : 'Similaridade: Não soube dizer';
       return '<div class="av-review-item">' +
         '<div class="av-review-topo">' +
           '<div>' +
@@ -4137,12 +4159,12 @@
           '</div>' +
           '<div class="av-review-nota-dir">' +
             '<span class="est">' + avEstrelasHtml(notaAv, '0.82rem') + ' <strong style="color:var(--marfim);font-size:0.78rem;margin-left:3px;">' + notaAv.toFixed(1).replace('.', ',') + '</strong></span>' +
-            '<span class="pts">' + esc(qualAv) + ' · ' + somaAv + '/15 pts (' + pctAv + '%)</span>' +
+            '<span class="pts">' + esc(qualAv) + ' · ' + somaAv + '/' + maxAv + ' pts (' + pctAv + '%)</span>' +
           '</div>' +
         '</div>' +
         '<div class="av-review-criterios">' +
           '<span class="av-review-crit">Projeção: ' + Number(av.projecao || 0) + '/5 · ' + esc(AV_LABELS_CRITERIOS.projecao[Number(av.projecao)] || '') + '</span>' +
-          '<span class="av-review-crit">Similaridade: ' + Number(av.similaridade || 0) + '/5 · ' + esc(AV_LABELS_CRITERIOS.similaridade[Number(av.similaridade)] || '') + '</span>' +
+          '<span class="av-review-crit">' + simTag + '</span>' +
           '<span class="av-review-crit">Fixação: ' + Number(av.fixacao || 0) + '/5 · ' + esc(AV_LABELS_CRITERIOS.fixacao[Number(av.fixacao)] || '') + '</span>' +
         '</div>' +
         (av.comentario ? '<p class="av-review-texto">' + esc(av.comentario) + '</p>' : '') +
@@ -4160,7 +4182,7 @@
             '<div class="num">' + mGeral.toFixed(1).replace('.', ',') + '</div>' +
             '<div class="estrelas">' + avEstrelasHtml(mGeral, '0.92rem') + '</div>' +
             (qualGeral ? '<div class="av-qualidade-pill">' + esc(qualGeral) + '</div>' : '') +
-            '<div class="soma">' + mSoma.toFixed(1).replace('.', ',') + '/15 pts (' + mSomaPct + '%)</div>' +
+            '<div class="soma">Performance: ' + mSomaPct + '%</div>' +
           '</div>' +
           '<div class="av-barras">' +
             barra('Projeção', mProj) +
@@ -4168,6 +4190,7 @@
             barra('Fixação', mFix) +
           '</div>' +
         '</div>' +
+        (comSim.length < n ? '<div style="font-size:0.68rem;color:var(--texto-suave);margin:-6px 0 10px 2px;">' + (comSim.length === 0 ? 'Nenhum avaliador opinou sobre similaridade com o original ainda.' : 'Média de similaridade baseada em ' + comSim.length + ' de ' + n + ' avaliações (quem não conhecia o original não entra na conta).') + '</div>' : '') +
         '<div class="av-review-lista">' + itensHtml + '</div>' +
       '</div>';
   }
@@ -4202,16 +4225,19 @@
 
   function atualizarPreviewAvaliacaoCliente() {
     const perfBox = document.getElementById('avCliPerfResumo');
-    const { somaPontos, mediaCriterios, pctPontos } = avCalcularScore(avClienteEstado.projecao, avClienteEstado.similaridade, avClienteEstado.fixacao);
+    const { somaPontos, maxPontos, mediaCriterios, pctPontos } = avCalcularScore(
+      avClienteEstado.projecao, avClienteEstado.similaridade, avClienteEstado.fixacao, avClienteEstado.simNaoSabe
+    );
     if (perfBox) {
       if (somaPontos > 0) {
+        const descQtd = avClienteEstado.simNaoSabe ? 'soma de 2 (sem similaridade)' : 'soma dos 3';
         perfBox.innerHTML =
-          '<span>Performance (soma dos 3): <strong>' + somaPontos + '/15 pts (' + pctPontos + '%)</strong></span>' +
+          '<span>Performance (' + descQtd + '): <strong>' + somaPontos + '/' + maxPontos + ' pts (' + pctPontos + '%)</strong></span>' +
           '<span>Média técnica: ' + mediaCriterios.toFixed(1).replace('.', ',') + '</span>';
       } else {
         perfBox.innerHTML =
-          '<span>Performance (soma dos 3 critérios)</span>' +
-          '<span style="color:var(--texto-suave);">Complete de 1 a 5 acima</span>';
+          '<span>Performance dos critérios</span>' +
+          '<span style="color:var(--texto-suave);">Avalie os itens acima</span>';
       }
     }
 
@@ -4223,7 +4249,7 @@
         box.innerHTML =
           '<div class="esq">' +
             '<small>Sua avaliação final</small>' +
-            '<strong>' + esc(qual) + (somaPontos > 0 ? ' · ' + somaPontos + '/15 pts (' + pctPontos + '%)' : '') + '</strong>' +
+            '<strong>' + esc(qual) + (somaPontos > 0 ? ' · ' + somaPontos + '/' + maxPontos + ' pts (' + pctPontos + '%)' : '') + '</strong>' +
           '</div>' +
           '<div class="dir">' +
             '<div class="big">' + notaG.toFixed(1).replace('.', ',') + ' <span style="font-size:0.9rem;color:var(--cinza-texto);">/ 5</span></div>' +
@@ -4242,11 +4268,18 @@
     ['projecao', 'similaridade', 'fixacao'].forEach(chave => {
       const lbl = document.getElementById('avLbl_' + chave);
       const val = avClienteEstado[chave];
-      if (lbl) lbl.textContent = val ? (val + '/5 · ' + AV_LABELS_CRITERIOS[chave][val]) : 'Toque para avaliar';
+      if (chave === 'similaridade' && avClienteEstado.simNaoSabe) {
+        if (lbl) lbl.textContent = 'Não sei dizer (não afeta sua nota)';
+      } else {
+        if (lbl) lbl.textContent = val ? (val + '/5 · ' + AV_LABELS_CRITERIOS[chave][val]) : 'Toque para avaliar';
+      }
       document.querySelectorAll('.av-estrela-btn[data-criterio="' + chave + '"]').forEach(btn => {
-        btn.classList.toggle('ativo', Number(btn.getAttribute('data-val')) === val);
+        btn.classList.toggle('ativo', !(chave === 'similaridade' && avClienteEstado.simNaoSabe) && Number(btn.getAttribute('data-val')) === val);
       });
     });
+
+    const btnNaoSabe = document.getElementById('btnAvSimNaoSabe');
+    if (btnNaoSabe) btnNaoSabe.classList.toggle('ativo', Boolean(avClienteEstado.simNaoSabe));
 
     const lblG = document.getElementById('avLbl_geral');
     const valG = Number(avClienteEstado.notaGeral || 0);
@@ -4266,7 +4299,14 @@
       avClienteEstado.notaGeral = Number(valor);
     } else {
       avClienteEstado[chave] = Number(valor);
+      if (chave === 'similaridade') avClienteEstado.simNaoSabe = false;
     }
+    atualizarPreviewAvaliacaoCliente();
+  };
+
+  window.toggleSimNaoSabeCliente = function() {
+    avClienteEstado.simNaoSabe = !avClienteEstado.simNaoSabe;
+    if (avClienteEstado.simNaoSabe) avClienteEstado.similaridade = 0;
     atualizarPreviewAvaliacaoCliente();
   };
 
@@ -4296,6 +4336,9 @@
             '</button>'
           ).join('') +
         '</div>' +
+        (chave === 'similaridade'
+          ? '<button type="button" class="av-nao-sabe-btn" id="btnAvSimNaoSabe" onclick="toggleSimNaoSabeCliente()">🤷 Não conheço o original / Não sei dizer</button>'
+          : '') +
         (sub ? '<div style="font-size:0.68rem;color:var(--texto-suave);margin-top:6px;">' + sub + '</div>' : '') +
       '</div>';
 
@@ -4409,9 +4452,9 @@
         (podeEditar ? ' Se notar qualquer erro, você pode editar agora ou abrir este mesmo link mais tarde.' : '') + '</p>' +
         '<div class="av-sucesso-resumo">' +
           '<div class="linha"><span>Projeção</span><strong>' + salvo.projecao + ' / 5</strong></div>' +
-          '<div class="linha"><span>Similaridade</span><strong>' + salvo.similaridade + ' / 5</strong></div>' +
+          '<div class="linha"><span>Similaridade</span><strong>' + (salvo.similaridade >= 1 ? (salvo.similaridade + ' / 5') : 'Não sei dizer') + '</strong></div>' +
           '<div class="linha"><span>Fixação</span><strong>' + salvo.fixacao + ' / 5</strong></div>' +
-          '<div class="linha total"><span>Nota Geral</span><strong>★ ' + Number(salvo.notaGeral).toFixed(1).replace('.', ',') + ' / 5,0 (' + salvo.somaPontos + '/15 pts)</strong></div>' +
+          '<div class="linha total"><span>Nota Geral</span><strong>★ ' + Number(salvo.notaGeral).toFixed(1).replace('.', ',') + ' / 5,0 (' + salvo.somaPontos + '/' + (salvo.similaridade >= 1 ? 15 : 10) + ' pts)</strong></div>' +
           (salvo.comentario ? '<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--borda);font-size:0.8rem;color:#d8d0c3;line-height:1.5;white-space:pre-wrap;">' + esc(salvo.comentario) + '</div>' : '') +
         '</div>' +
         (podeEditar ? '<button type="button" class="btn-av-sec" onclick="reabrirEdicaoAvaliacaoCliente()">✏️ Editar minha avaliação</button>' : '') +
@@ -4424,8 +4467,9 @@
     const nomeExibicao = String(document.getElementById('avCliNomeExibicao')?.value || avClienteEstado.nomeExibicao || '').trim().slice(0, 60);
     const comentario = String(document.getElementById('avCliComentario')?.value || avClienteEstado.comentario || '').trim().slice(0, 1000);
     const p = parseInt(avClienteEstado.projecao, 10) || 0;
-    const s = parseInt(avClienteEstado.similaridade, 10) || 0;
+    const s = avClienteEstado.simNaoSabe ? 0 : (parseInt(avClienteEstado.similaridade, 10) || 0);
     const f = parseInt(avClienteEstado.fixacao, 10) || 0;
+    const simOk = avClienteEstado.simNaoSabe || (s >= 1 && s <= 5);
     const notaGeralEscolhida = Number(avClienteEstado.notaGeral || 0);
 
     avClienteEstado.nomeExibicao = nomeExibicao;
@@ -4435,8 +4479,8 @@
       renderizarFormularioAvaliacaoCliente('Informe o nome que deve aparecer na vitrine.');
       return;
     }
-    if (p < 1 || p > 5 || s < 1 || s > 5 || f < 1 || f > 5) {
-      renderizarFormularioAvaliacaoCliente('Escolha uma nota de 1 a 5 para Projeção, Similaridade e Fixação.');
+    if (p < 1 || p > 5 || f < 1 || f > 5 || !simOk) {
+      renderizarFormularioAvaliacaoCliente('Avalie Projeção, Fixação e escolha uma nota para Similaridade (ou toque em "Não conheço o original / Não sei dizer").');
       return;
     }
     if (notaGeralEscolhida < 1 || notaGeralEscolhida > 5) {
@@ -4462,7 +4506,7 @@
       avClienteEstado.tamanho = tamanho;
     }
 
-    const { somaPontos } = avCalcularScore(p, s, f);
+    const { somaPontos } = avCalcularScore(p, s, f, avClienteEstado.simNaoSabe);
     const notaGeral = Math.round(notaGeralEscolhida * 10) / 10;
     const novasEdicoes = (parseInt(prev.edicoes, 10) || 0) + 1;
 
@@ -4554,6 +4598,7 @@
         dados: d,
         projecao: parseInt(d.projecao, 10) || 0,
         similaridade: parseInt(d.similaridade, 10) || 0,
+        simNaoSabe: (d.similaridade === 0 && Number(d.somaPontos || 0) > 0),
         fixacao: parseInt(d.fixacao, 10) || 0,
         notaGeral: Number(d.notaGeral) || 0,
         nomeExibicao: d.nomeExibicao || '',
@@ -4565,6 +4610,8 @@
 
       if (d.permiteEdicao === false) {
         const temNotas = Number(d.somaPontos || 0) > 0;
+        const simValLock = Number(d.similaridade || 0);
+        const maxLock = simValLock >= 1 ? 15 : 10;
         content.innerHTML =
           '<div class="ficha-vazia-box">' +
             '<div class="icone">✅</div>' +
@@ -4573,9 +4620,9 @@
             (temNotas
               ? '<div class="av-sucesso-resumo">' +
                   '<div class="linha"><span>Projeção</span><strong>' + Number(d.projecao) + ' / 5</strong></div>' +
-                  '<div class="linha"><span>Similaridade</span><strong>' + Number(d.similaridade) + ' / 5</strong></div>' +
+                  '<div class="linha"><span>Similaridade</span><strong>' + (simValLock >= 1 ? (simValLock + ' / 5') : 'Não sei dizer') + '</strong></div>' +
                   '<div class="linha"><span>Fixação</span><strong>' + Number(d.fixacao) + ' / 5</strong></div>' +
-                  '<div class="linha total"><span>Nota Geral</span><strong>★ ' + Number(d.notaGeral).toFixed(1).replace('.', ',') + ' / 5,0 (' + Number(d.somaPontos) + '/15 pts)</strong></div>' +
+                  '<div class="linha total"><span>Nota Geral</span><strong>★ ' + Number(d.notaGeral).toFixed(1).replace('.', ',') + ' / 5,0 (' + Number(d.somaPontos) + '/' + maxLock + ' pts)</strong></div>' +
                   (d.comentario ? '<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--borda);font-size:0.8rem;color:#d8d0c3;line-height:1.5;white-space:pre-wrap;">' + esc(d.comentario) + '</div>' : '') +
                 '</div>'
               : '') +
