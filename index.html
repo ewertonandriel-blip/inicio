@@ -4127,15 +4127,32 @@
   }
 
   function avCalcularScore(p, s, f, simNaoSabe = false) {
-    const simOk = simNaoSabe || s >= 1;
-    if (p < 1 || f < 1 || !simOk) return { somaPontos: 0, maxPontos: 15, mediaCriterios: 0, pctPontos: 0 };
-    const simVal = simNaoSabe ? 0 : s;
-    const qtd = simNaoSabe ? 2 : 3;
-    const maxPontos = simNaoSabe ? 10 : 15;
-    const somaPontos = p + simVal + f;
-    const mediaCriterios = Math.round((somaPontos / qtd) * 10) / 10;
+    const pN = Number(p || 0);
+    const fN = Number(f || 0);
+    const sN = Number(s || 0);
+    const naoSabe = Boolean(simNaoSabe) || sN === 0;
+    const simOk = naoSabe || sN >= 1;
+    if (pN < 1 || fN < 1 || !simOk) return { somaPontos: 0, maxPontos: 15, mediaCriterios: 0, notaPonderada: 0, pctPontos: 0 };
+    const simVal = naoSabe ? 0 : sN;
+    const maxPontos = naoSabe ? 10 : 15;
+    const somaPontos = pN + simVal + fN;
+    const notaBruta = naoSabe
+      ? (pN * 25 + fN * 40) / 65
+      : (pN * 25 + simVal * 35 + fN * 40) / 100;
+    const notaPonderada = Math.round(notaBruta * 10) / 10;
     const pctPontos = Math.round((somaPontos / maxPontos) * 100);
-    return { somaPontos, maxPontos, mediaCriterios, pctPontos };
+    return { somaPontos, maxPontos, mediaCriterios: notaPonderada, notaPonderada, pctPontos };
+  }
+
+  function avObterNotaExibicao(av) {
+    if (!av) return 0;
+    const p = Number(av.projecao || 0);
+    const s = Number(av.similaridade || 0);
+    const f = Number(av.fixacao || 0);
+    if (p >= 1 && f >= 1) {
+      return avCalcularScore(p, s, f, s === 0).notaPonderada;
+    }
+    return Number(av.notaGeral || 0);
   }
 
   function avFormatarData(val) {
@@ -4208,7 +4225,7 @@
     const totalSoma = doPerfume.reduce((a, b) => a + Number(b.somaPontos || 0), 0);
     const totalMax = doPerfume.reduce((a, b) => a + (Number(b.similaridade || 0) >= 1 ? 15 : 10), 0);
     const mSomaPct = totalMax > 0 ? Math.round((totalSoma / totalMax) * 100) : 0;
-    const mGeral = doPerfume.reduce((a, b) => a + Number(b.notaGeral || 0), 0) / n;
+    const mGeral = doPerfume.reduce((a, b) => a + avObterNotaExibicao(b), 0) / n;
     const qualGeral = avClassificacaoNota(mGeral);
 
     if (topoNota) {
@@ -4242,7 +4259,7 @@
       if (av.tamanho) metaPartes.push(av.tamanho);
       if (dataStr) metaPartes.push(dataStr);
       if (Number(av.edicoes || 0) > 1) metaPartes.push('editada');
-      const notaAv = Number(av.notaGeral || 0);
+      const notaAv = avObterNotaExibicao(av);
       const qualAv = avClassificacaoNota(notaAv);
       const simVal = Number(av.similaridade || 0);
       const maxAv = simVal >= 1 ? 15 : 10;
@@ -4290,6 +4307,7 @@
             barra('Fixação', mFix) +
           '</div>' +
         '</div>' +
+        '<div style="font-size:0.66rem;color:var(--texto-suave);margin:-6px 0 10px 2px;">Nota ponderada: Fixação 40% · Similaridade 35% · Projeção 25%</div>' +
         (comSim.length < n ? '<div style="font-size:0.68rem;color:var(--texto-suave);margin:-6px 0 10px 2px;">' + (comSim.length === 0 ? 'Nenhum avaliador opinou sobre similaridade com o original ainda.' : 'Média de similaridade baseada em ' + comSim.length + ' de ' + n + ' avaliações (quem não conhecia o original não entra na conta).') + '</div>' : '') +
         '<div class="av-review-lista">' + itensHtml + '</div>' +
       '</div>';
@@ -4324,42 +4342,34 @@
   }
 
   function atualizarPreviewAvaliacaoCliente() {
-    const perfBox = document.getElementById('avCliPerfResumo');
-    const { somaPontos, maxPontos, mediaCriterios, pctPontos } = avCalcularScore(
+    const { somaPontos, maxPontos, notaPonderada, pctPontos } = avCalcularScore(
       avClienteEstado.projecao, avClienteEstado.similaridade, avClienteEstado.fixacao, avClienteEstado.simNaoSabe
     );
-    if (perfBox) {
-      if (somaPontos > 0) {
-        const descQtd = avClienteEstado.simNaoSabe ? 'soma de 2 (sem similaridade)' : 'soma dos 3';
-        perfBox.innerHTML =
-          '<span>Performance (' + descQtd + '): <strong>' + somaPontos + '/' + maxPontos + ' pts (' + pctPontos + '%)</strong></span>' +
-          '<span>Média técnica: ' + mediaCriterios.toFixed(1).replace('.', ',') + '</span>';
-      } else {
-        perfBox.innerHTML =
-          '<span>Performance dos critérios</span>' +
-          '<span style="color:var(--texto-suave);">Avalie os itens acima</span>';
-      }
-    }
+    avClienteEstado.notaGeral = notaPonderada;
 
     const box = document.getElementById('avCliPreviewGeral');
     if (box) {
-      const notaG = Number(avClienteEstado.notaGeral || 0);
-      if (notaG >= 1) {
-        const qual = avClassificacaoNota(notaG);
+      if (somaPontos > 0 && notaPonderada >= 1) {
+        const qual = avClassificacaoNota(notaPonderada);
+        const descPeso = avClienteEstado.simNaoSabe
+          ? 'Fixação 62% · Projeção 38%'
+          : 'Fixação 40% · Similaridade 35% · Projeção 25%';
         box.innerHTML =
           '<div class="esq">' +
-            '<small>Sua avaliação final</small>' +
-            '<strong>' + esc(qual) + (somaPontos > 0 ? ' · ' + somaPontos + '/' + maxPontos + ' pts (' + pctPontos + '%)' : '') + '</strong>' +
+            '<small>Nota Geral automática (ponderada)</small>' +
+            '<strong>' + esc(qual) + ' · ' + somaPontos + '/' + maxPontos + ' pts (' + pctPontos + '%)</strong>' +
+            '<small style="margin-top:3px;opacity:0.8;">Peso: ' + descPeso + '</small>' +
           '</div>' +
           '<div class="dir">' +
-            '<div class="big">' + notaG.toFixed(1).replace('.', ',') + ' <span style="font-size:0.9rem;color:var(--cinza-texto);">/ 5</span></div>' +
-            '<div class="est">' + avEstrelasHtml(notaG, '0.88rem') + '</div>' +
+            '<div class="big">' + notaPonderada.toFixed(1).replace('.', ',') + ' <span style="font-size:0.9rem;color:var(--cinza-texto);">/ 5</span></div>' +
+            '<div class="est">' + avEstrelasHtml(notaPonderada, '0.88rem') + '</div>' +
           '</div>';
       } else {
         box.innerHTML =
           '<div class="esq">' +
-            '<small>Nota Geral do Perfume</small>' +
-            '<strong style="color:var(--cinza-texto);">Escolha de 1 a 5 acima</strong>' +
+            '<small>Nota Geral automática (ponderada)</small>' +
+            '<strong style="color:var(--cinza-texto);">Avalie os 3 itens acima</strong>' +
+            '<small style="margin-top:3px;opacity:0.8;">Fixação 40% · Similaridade 35% · Projeção 25%</small>' +
           '</div>' +
           '<div class="dir"><div class="big" style="color:var(--texto-suave);">—</div></div>';
       }
@@ -4380,48 +4390,7 @@
 
     const btnNaoSabe = document.getElementById('btnAvSimNaoSabe');
     if (btnNaoSabe) btnNaoSabe.classList.toggle('ativo', Boolean(avClienteEstado.simNaoSabe));
-
-    const lblG = document.getElementById('avLbl_geral');
-    const valG = Number(avClienteEstado.notaGeral || 0);
-    const valGRound = Math.round(valG * 10) / 10;
-    if (lblG) {
-      lblG.textContent = valGRound >= 1
-        ? (valGRound.toFixed(1).replace('.', ',') + '/5 · ' + avClassificacaoNota(valGRound))
-        : 'Toque ou ajuste abaixo';
-    }
-    document.querySelectorAll('.av-estrela-btn[data-criterio="geral"]').forEach(btn => {
-      btn.classList.toggle('ativo', valGRound >= 1 && Math.abs(Number(btn.getAttribute('data-val')) - valGRound) < 0.001);
-    });
-    const decWrap = document.getElementById('avDecWrapGeral');
-    if (decWrap) decWrap.classList.toggle('sem-nota', !(valGRound >= 1));
-    const decVal = document.getElementById('avDecValorGeral');
-    if (decVal) decVal.textContent = valGRound >= 1 ? (valGRound.toFixed(1).replace('.', ',') + ' ★') : '—';
-    const decSlider = document.getElementById('avDecSliderGeral');
-    if (decSlider && document.activeElement !== decSlider) {
-      decSlider.value = valGRound >= 1 ? valGRound.toFixed(1) : '4.5';
-    }
-    document.querySelectorAll('.av-dec-pill[data-dec]').forEach(btn => {
-      btn.classList.toggle('ativo', valGRound >= 1 && Math.abs(Number(btn.getAttribute('data-dec')) - valGRound) < 0.001);
-    });
   }
-
-  window.definirNotaGeralDecimalCliente = function(valor) {
-    const num = Math.max(1, Math.min(5, Math.round(Number(valor || 0) * 10) / 10));
-    if (!isNaN(num)) {
-      avClienteEstado.notaGeral = num;
-      limparErroCampoAvaliacao('geral');
-      atualizarPreviewAvaliacaoCliente();
-    }
-  };
-
-  window.ajustarNotaGeralCliente = function(delta) {
-    const atual = Number(avClienteEstado.notaGeral || 0);
-    const base = atual >= 1 ? atual : 4.5;
-    const novo = Math.max(1, Math.min(5, Math.round((base + Number(delta || 0)) * 10) / 10));
-    avClienteEstado.notaGeral = novo;
-    limparErroCampoAvaliacao('geral');
-    atualizarPreviewAvaliacaoCliente();
-  };
 
   function limparErroCampoAvaliacao(campo) {
     if (!campo) {
@@ -4564,38 +4533,9 @@
         '<label for="avCliNomeExibicao">Como seu nome deve aparecer na vitrine *</label>' +
         '<input type="text" id="avCliNomeExibicao" required minlength="2" maxlength="60" value="' + esc(avClienteEstado.nomeExibicao) + '" placeholder="Ex: Marcos O.">' +
       '</div>' +
-      blocoCriterio('projecao', '1. Projeção (estilo de exalação) *', 'Nem todo perfume precisa ser uma bomba: perfumes intimistas ou moderados também podem ser nota 5 no conjunto.') +
-      blocoCriterio('similaridade', '2. Similaridade *', 'O quanto lembra a fragrância inspiração (ou toque em "Não conheço o original").') +
-      blocoCriterio('fixacao', '3. Fixação *', 'Quanto tempo dura na pele e na roupa.') +
-      '<div class="av-perf-resumo" id="avCliPerfResumo"></div>' +
-      '<div class="av-geral-card" id="avWrap_geral">' +
-        '<div class="av-criterio-head">' +
-          '<strong>4. Sua Nota Geral do Perfume *</strong>' +
-          '<span id="avLbl_geral">Toque para dar sua nota</span>' +
-        '</div>' +
-        '<div class="av-estrelas-grupo">' +
-          [1, 2, 3, 4, 5].map(n =>
-            '<button type="button" class="av-estrela-btn" data-criterio="geral" data-val="' + n + '" onclick="selecionarNotaCliente(\'geral\', ' + n + ')">' +
-              '<span>' + n + ' ★</span>' +
-              '<small>' + AV_LABELS_CRITERIOS.geral[n] + '</small>' +
-            '</button>'
-          ).join('') +
-        '</div>' +
-        '<div class="av-dec-wrap sem-nota" id="avDecWrapGeral">' +
-          '<div class="av-dec-head"><span>Ajuste fino com décimos (ex.: 4,5 · 4,8 · 4,9)</span><strong id="avDecValorGeral">—</strong></div>' +
-          '<div class="av-dec-row">' +
-            '<button type="button" class="av-dec-btn" onclick="ajustarNotaGeralCliente(-0.1)" aria-label="Diminuir 0,1">− 0,1</button>' +
-            '<input type="range" class="av-dec-slider" id="avDecSliderGeral" min="1" max="5" step="0.1" value="4.5" aria-label="Ajustar nota geral com décimos" oninput="definirNotaGeralDecimalCliente(this.value)">' +
-            '<button type="button" class="av-dec-btn" onclick="ajustarNotaGeralCliente(0.1)" aria-label="Aumentar 0,1">+ 0,1</button>' +
-          '</div>' +
-          '<div class="av-dec-atalhos">' +
-            [4.5, 4.7, 4.8, 4.9].map(v =>
-              '<button type="button" class="av-dec-pill" data-dec="' + v.toFixed(1) + '" onclick="definirNotaGeralDecimalCliente(' + v.toFixed(1) + ')">' + v.toFixed(1).replace('.', ',') + ' ★</button>'
-            ).join('') +
-          '</div>' +
-        '</div>' +
-        '<div class="av-geral-dica">A Nota Geral reflete sua <strong>satisfação real</strong> com o perfume — você pode escolher notas inteiras ou quebradas de <strong>1,0 a 5,0</strong>.</div>' +
-      '</div>' +
+      blocoCriterio('projecao', '1. Projeção (estilo de exalação) *', 'Peso 25% — nem todo perfume precisa ser uma bomba.') +
+      blocoCriterio('similaridade', '2. Similaridade *', 'Peso 35% — o quanto lembra a fragrância inspiração (ou marque "Não conheço o original").') +
+      blocoCriterio('fixacao', '3. Fixação *', 'Peso 40% — quanto tempo dura na pele e na roupa.') +
       '<div class="av-preview-geral" id="avCliPreviewGeral"></div>' +
       '<div class="av-form-campo" id="avWrap_comentario">' +
         '<label for="avCliComentario">Conte com suas palavras o que achou * <span style="color:var(--texto-suave);font-weight:400;">(mín. 10 caracteres)</span></label>' +
@@ -4680,7 +4620,6 @@
     const s = avClienteEstado.simNaoSabe ? 0 : (parseInt(avClienteEstado.similaridade, 10) || 0);
     const f = parseInt(avClienteEstado.fixacao, 10) || 0;
     const simOk = avClienteEstado.simNaoSabe || (s >= 1 && s <= 5);
-    const notaGeralEscolhida = Number(avClienteEstado.notaGeral || 0);
 
     const prev = avClienteEstado.dados;
     const travadoPerfume = Boolean(prev.perfumeId);
@@ -4718,10 +4657,6 @@
       mostrarErroCampoAvaliacao('fixacao', 'Escolha uma nota de 1 a 5 para Fixação.');
       return;
     }
-    if (notaGeralEscolhida < 1 || notaGeralEscolhida > 5) {
-      mostrarErroCampoAvaliacao('geral', 'Escolha sua Nota Geral de 1 a 5 estrelas para o perfume.');
-      return;
-    }
     if (comentario.length < 10) {
       mostrarErroCampoAvaliacao('comentario', 'Escreva um breve comentário com suas palavras (mínimo 10 caracteres).', 'avCliComentario');
       return;
@@ -4741,8 +4676,8 @@
       tamanho = selTamAntes.slice(0, 20);
     }
 
-    const { somaPontos } = avCalcularScore(p, s, f, avClienteEstado.simNaoSabe);
-    const notaGeral = Math.round(notaGeralEscolhida * 10) / 10;
+    const { somaPontos, notaPonderada } = avCalcularScore(p, s, f, avClienteEstado.simNaoSabe);
+    const notaGeral = notaPonderada;
     const novasEdicoes = (parseInt(prev.edicoes, 10) || 0) + 1;
 
     const payload = {
