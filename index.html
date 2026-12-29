@@ -4132,16 +4132,16 @@
     const sN = Number(s || 0);
     const naoSabe = Boolean(simNaoSabe) || sN === 0;
     const simOk = naoSabe || sN >= 1;
-    if (pN < 1 || fN < 1 || !simOk) return { somaPontos: 0, maxPontos: 15, mediaCriterios: 0, notaPonderada: 0, pctPontos: 0 };
+    if (pN < 1 || fN < 1 || !simOk) return { somaPontos: 0, maxPontos: 15, mediaCriterios: 0, notaPonderada: 0, pctPontos: 0, simBonus: 0 };
     const simVal = naoSabe ? 0 : sN;
     const maxPontos = naoSabe ? 10 : 15;
     const somaPontos = pN + simVal + fN;
-    const notaBruta = naoSabe
-      ? (pN * 25 + fN * 40) / 65
-      : (pN * 25 + simVal * 35 + fN * 40) / 100;
-    const notaPonderada = Math.round(notaBruta * 10) / 10;
+    const mediaPF = (pN + fN) / 2;
+    const simCalc = naoSabe ? (mediaPF >= 4 ? 5 : mediaPF) : sN;
+    const notaBruta = (pN * 25 + simCalc * 35 + fN * 40) / 100;
+    const notaPonderada = Math.round((notaBruta + Number.EPSILON) * 10) / 10;
     const pctPontos = Math.round((somaPontos / maxPontos) * 100);
-    return { somaPontos, maxPontos, mediaCriterios: notaPonderada, notaPonderada, pctPontos };
+    return { somaPontos, maxPontos, mediaCriterios: notaPonderada, notaPonderada, pctPontos, simBonus: naoSabe ? simCalc : 0 };
   }
 
   function avObterNotaExibicao(av) {
@@ -4308,7 +4308,7 @@
           '</div>' +
         '</div>' +
         '<div style="font-size:0.66rem;color:var(--texto-suave);margin:-6px 0 10px 2px;">Nota ponderada: Fixação 40% · Similaridade 35% · Projeção 25%</div>' +
-        (comSim.length < n ? '<div style="font-size:0.68rem;color:var(--texto-suave);margin:-6px 0 10px 2px;">' + (comSim.length === 0 ? 'Nenhum avaliador opinou sobre similaridade com o original ainda.' : 'Média de similaridade baseada em ' + comSim.length + ' de ' + n + ' avaliações (quem não conhecia o original não entra na conta).') + '</div>' : '') +
+        (comSim.length < n ? '<div style="font-size:0.68rem;color:var(--texto-suave);margin:-6px 0 10px 2px;">' + (comSim.length === 0 ? 'Nenhum avaliador opinou sobre similaridade com o original ainda (quando Projeção e Fixação têm média ≥ 4, a nota recebe bônus máximo nesse requisito).' : 'Média de similaridade baseada em ' + comSim.length + ' de ' + n + ' avaliações (quem não conhecia o original não entra nessa barra, e recebe bônus máximo na nota quando Projeção e Fixação têm média ≥ 4).') + '</div>' : '') +
         '<div class="av-review-lista">' + itensHtml + '</div>' +
       '</div>';
   }
@@ -4342,7 +4342,7 @@
   }
 
   function atualizarPreviewAvaliacaoCliente() {
-    const { somaPontos, maxPontos, notaPonderada, pctPontos } = avCalcularScore(
+    const { somaPontos, maxPontos, notaPonderada, pctPontos, simBonus } = avCalcularScore(
       avClienteEstado.projecao, avClienteEstado.similaridade, avClienteEstado.fixacao, avClienteEstado.simNaoSabe
     );
     avClienteEstado.notaGeral = notaPonderada;
@@ -4352,13 +4352,15 @@
       if (somaPontos > 0 && notaPonderada >= 1) {
         const qual = avClassificacaoNota(notaPonderada);
         const descPeso = avClienteEstado.simNaoSabe
-          ? 'Fixação 62% · Projeção 38%'
+          ? (simBonus === 5
+              ? 'Bônus máximo (5) em Similaridade pelas boas notas · 25/35/40%'
+              : 'Similaridade acompanha sua média (P+F) · 25/35/40%')
           : 'Fixação 40% · Similaridade 35% · Projeção 25%';
         box.innerHTML =
           '<div class="esq">' +
             '<small>Nota Geral automática (ponderada)</small>' +
             '<strong>' + esc(qual) + ' · ' + somaPontos + '/' + maxPontos + ' pts (' + pctPontos + '%)</strong>' +
-            '<small style="margin-top:3px;opacity:0.8;">Peso: ' + descPeso + '</small>' +
+            '<small style="margin-top:3px;opacity:0.8;">' + descPeso + '</small>' +
           '</div>' +
           '<div class="dir">' +
             '<div class="big">' + notaPonderada.toFixed(1).replace('.', ',') + ' <span style="font-size:0.9rem;color:var(--cinza-texto);">/ 5</span></div>' +
