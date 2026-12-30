@@ -4138,7 +4138,16 @@
     const somaPontos = pN + simVal + fN;
     const mediaPF = (pN + fN) / 2;
     const simCalc = naoSabe ? (mediaPF >= 4 ? 5 : mediaPF) : sN;
-    const notaBruta = (pN * 25 + simCalc * 35 + fN * 40) / 100;
+    const escala = { 1: 1.0, 2: 2.2, 3: 3.5, 4: 4.5, 5: 5.0 };
+    const mapNota = (v) => {
+      const lo = Math.floor(v);
+      const hi = Math.ceil(v);
+      if (lo === hi) return escala[lo] ?? v;
+      const a = escala[lo] ?? lo;
+      const b = escala[hi] ?? hi;
+      return a + (b - a) * (v - lo);
+    };
+    const notaBruta = (mapNota(pN) * 25 + mapNota(simCalc) * 35 + mapNota(fN) * 40) / 100;
     const notaPonderada = Math.round((notaBruta + Number.EPSILON) * 10) / 10;
     const pctPontos = Math.round((somaPontos / maxPontos) * 100);
     return { somaPontos, maxPontos, mediaCriterios: notaPonderada, notaPonderada, pctPontos, simBonus: naoSabe ? simCalc : 0 };
