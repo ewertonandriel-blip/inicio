@@ -313,41 +313,41 @@
   }
   .nav-menu.oculto { display: none !important; }
 
-  /* FAIXA COMPACTA DE BENEFÍCIOS (ECONOMIZA ALTURA NO CELULAR) */
+  /* FAIXA COMPACTA DE BENEFÍCIOS (2x2 NO CELULAR, LINHA ÚNICA NO DESKTOP) */
   .beneficios {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    gap: 0;
-    padding: 6px 14px 10px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 0;
+    padding: 10px 14px;
     max-width: 1240px;
     margin: 0 auto;
     border-bottom: 1px solid var(--borda);
   }
-  .beneficios::-webkit-scrollbar { display: none; }
   .beneficio-item {
     display: flex;
-    align-items: baseline;
-    gap: 5px;
-    padding: 4px 14px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 2px;
+    padding: 4px 10px;
     border-right: 1px solid var(--borda);
-    white-space: nowrap;
-    flex-shrink: 0;
   }
-  .beneficio-item:first-child { padding-left: 2px; }
-  .beneficio-item:last-child { border-right: none; padding-right: 2px; }
+  .beneficio-item:nth-child(even) { border-right: none; }
+  .beneficio-item:last-child { border-right: none; }
   .beneficio-item h4 {
     font-family: 'DM Sans', sans-serif;
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     font-weight: 700;
     color: var(--dourado-claro);
     letter-spacing: 0.02em;
+    line-height: 1.2;
   }
   .beneficio-item p {
-    font-size: 0.7rem;
+    font-size: 0.69rem;
     color: var(--cinza-texto);
     letter-spacing: 0;
+    line-height: 1.25;
   }
 
   /* BANNER DE VENDAS PAUSADAS */
@@ -378,24 +378,6 @@
     line-height: 1.4;
     text-align: left;
   }
-
-  /* PROMO COMBO DISCRETA */
-  .promo-combo-bar { max-width: 1240px; margin: 12px auto 0; padding: 0 14px; }
-  .promo-combo-inner {
-    background: linear-gradient(90deg, rgba(200, 166, 104, 0.09) 0%, rgba(200, 166, 104, 0.04) 100%);
-    border: 1px solid var(--borda-brass);
-    border-radius: 10px;
-    padding: 9px 13px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    text-align: center;
-    font-size: 0.76rem;
-    color: #ddd4c4;
-    line-height: 1.35;
-  }
-  .promo-combo-inner strong { color: var(--dourado-claro); font-weight: 600; }
 
   /* SEÇÃO DA VITRINE */
   .vitrine-section { max-width: 1240px; margin: 0 auto; padding: 18px 14px 52px; }
@@ -1896,11 +1878,13 @@
     .logo-area h1 { font-size: 1.75rem; }
     .search-bar { padding: 14px 40px 10px; }
     .nav-menu { display: flex; }
-    .beneficios { justify-content: center; padding: 12px 24px; }
-    .beneficio-item { padding: 2px 24px; }
+    .beneficios { display: flex; justify-content: center; gap: 0; padding: 12px 24px; }
+    .beneficio-item { flex-direction: row; align-items: baseline; gap: 5px; padding: 2px 24px; white-space: nowrap; }
+    .beneficio-item:nth-child(even) { border-right: 1px solid var(--borda); }
+    .beneficio-item:first-child { padding-left: 2px; }
+    .beneficio-item:last-child { border-right: none; padding-right: 2px; }
     .beneficio-item h4 { font-size: 0.78rem; }
     .beneficio-item p { font-size: 0.76rem; }
-    .promo-combo-bar { padding: 0 24px; margin-top: 18px; }
     .vitrine-section { padding: 30px 24px 72px; }
     .vitrine-header { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding-bottom: 16px; margin-bottom: 24px; }
     .vitrine-titulo { font-size: 1.8rem; }
@@ -2013,12 +1997,6 @@
     <div class="beneficio-item"><h4>Premium</h4><p>Essências Selecionadas</p></div>
     <div class="beneficio-item"><h4>Alta</h4><p>Fixação e Projeção</p></div>
     <div class="beneficio-item"><h4>Artesanal</h4><p>Feito Um a Um</p></div>
-  </div>
-
-  <div class="promo-combo-bar" id="promoComboBar">
-    <div class="promo-combo-inner">
-      🎁 <span><strong>Combo Progressivo:</strong> Leve <strong>3+ perfumes</strong> e ganhe <strong>5% OFF</strong> automático no carrinho</span>
-    </div>
   </div>
 
   <section class="vitrine-section">
@@ -3597,10 +3575,10 @@
     if (!cupomAplicado || !r.usarCupom) {
       if (r.qtdTotal < DESCONTO_MIN) {
         const faltam = DESCONTO_MIN - r.qtdTotal;
-        htmlRodape += '<button class="aviso-desconto" onclick="fecharCarrinhoEComprar()">Adicione mais ' + faltam + ' ' +
-          (faltam === 1 ? 'unidade' : 'unidades') + ' e ganhe <strong>5% de desconto</strong>!</button>';
+        htmlRodape += '<button class="aviso-desconto" onclick="fecharCarrinhoEComprar()">🎁 <strong>Combo Progressivo:</strong> Leve <strong>3+ perfumes</strong> e ganhe <strong>5% OFF</strong> automático! Adicione mais ' + faltam + ' ' +
+          (faltam === 1 ? 'unidade' : 'unidades') + '.</button>';
       } else {
-        htmlRodape += '<div class="aviso-desconto" style="cursor:default; pointer-events:none; border-style:dashed;">🎉 <strong>5% de desconto</strong> automático (3+ itens)</div>';
+        htmlRodape += '<div class="aviso-desconto" style="cursor:default; pointer-events:none; border-style:dashed;">🎉 <strong>Combo Progressivo ativado:</strong> <strong>5% OFF</strong> automático (3+ perfumes)</div>';
       }
     }
 
