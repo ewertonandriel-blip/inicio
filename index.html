@@ -1777,6 +1777,11 @@
   .av-review-criterios { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 7px; }
   .av-review-crit { font-size: 0.68rem; color: #ddd5c8; background: rgba(200,166,104,0.09); border: 1px solid rgba(200,166,104,0.22); border-radius: 6px; padding: 2px 7px; }
   .av-review-texto { font-size: 0.82rem; color: #d8d0c3; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+  .av-resposta-loja { margin-top: 10px; padding: 10px 12px; border-left: 2px solid var(--dourado); background: rgba(200,166,104,0.06); border-radius: 0 8px 8px 0; }
+  .av-resposta-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+  .av-resposta-topo strong { font-size: 0.7rem; color: var(--dourado-claro); letter-spacing: 0.04em; text-transform: uppercase; font-weight: 700; }
+  .av-resposta-topo span { font-size: 0.66rem; color: var(--texto-suave); }
+  .av-resposta-texto { font-size: 0.8rem; color: #e8e0d2; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
   .av-vazia-modal { font-size: 0.78rem; color: var(--texto-suave); background: var(--fundo-card); border: 1px dashed var(--borda); border-radius: 10px; padding: 12px; line-height: 1.5; text-align: center; }
 
   /* MODAL LINK ÚNICO DE AVALIAÇÃO */
@@ -4255,6 +4260,17 @@
       const simTag = simVal >= 1
         ? 'Similaridade: ' + simVal + '/5 · ' + esc(AV_LABELS_CRITERIOS.similaridade[simVal] || '')
         : 'Similaridade: Não soube dizer';
+      const respLoja = String(av.respostaLoja || '').trim();
+      const respData = av.respostaEm ? avFormatarData(av.respostaEm) : '';
+      const respHtml = respLoja
+        ? '<div class="av-resposta-loja">' +
+            '<div class="av-resposta-topo">' +
+              '<strong>Resposta da Thrust Parfums</strong>' +
+              (respData ? '<span>' + esc(respData) + '</span>' : '') +
+            '</div>' +
+            '<p class="av-resposta-texto">' + esc(respLoja) + '</p>' +
+          '</div>'
+        : '';
       return '<div class="av-review-item">' +
         '<div class="av-review-topo">' +
           '<div>' +
@@ -4272,6 +4288,7 @@
           '<span class="av-review-crit">Fixação: ' + Number(av.fixacao || 0) + '/5 · ' + esc(AV_LABELS_CRITERIOS.fixacao[Number(av.fixacao)] || '') + '</span>' +
         '</div>' +
         (av.comentario ? '<p class="av-review-texto">' + esc(av.comentario) + '</p>' : '') +
+        respHtml +
       '</div>';
     }).join('');
 
